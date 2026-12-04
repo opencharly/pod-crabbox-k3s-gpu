@@ -88,7 +88,6 @@ hands containerd the allocated device as a CDI id and containerd injects it.
   drop-in, the device-plugin DaemonSet and the `check:` steps that prove the row.
 - `.github/workflows/image.yml` — builds on `pull_request` and publishes at the
   merge tag, so the image tag equals the git tag.
-- `CHANGELOG/` — per-CalVer history.
 
 ## Related
 
