@@ -45,8 +45,9 @@ nvidia-gpu-lease:
         # The lease SSH port is the base image's own contract. An OCI base does not
         # carry its candy chain's ports across the boundary, so the published number
         # is restated here (one number, taken from the base image's label).
-        port:
-            - 2222
+        provide:
+            endpoint:
+                port-2222: {port: 2222}
         plan:
             # ------------------------------------------------------------------
             # The toolkit's refresh unit, made runnable inside a lease.
@@ -192,111 +193,111 @@ nvidia-gpu-lease:
             - check: nvidia-container-toolkit is installed for CDI device generation
               id: gpu-nvidia-container-toolkit
               package:
-                  package: nvidia-container-toolkit
-                  installed: true
+                package: nvidia-container-toolkit
+                installed: true
             - check: the nvidia-ctk CLI lands on the canonical /usr/bin path
               id: gpu-nvidia-ctk
               file:
-                  file: /usr/bin/nvidia-ctk
-                  exists: true
+                file: /usr/bin/nvidia-ctk
+                exists: true
             - check: nvidia-ctk runs and reports a version number
               id: gpu-nvidia-ctk-version
               exit_status: 0
               stdout:
-                  - matches: "[0-9]+\\.[0-9]+"
+                - matches: "[0-9]+\\.[0-9]+"
               command: nvidia-ctk --version
             - check: the CDI hook the device plugin is told to name is installed at that exact path
               id: gpu-nvidia-cdi-hook
               file:
-                  file: /usr/bin/nvidia-cdi-hook
-                  exists: true
-                  mode: "0755"
+                file: /usr/bin/nvidia-cdi-hook
+                exists: true
+                mode: "0755"
             - check: nvidia-utils is installed for the driver userspace and NVML
               id: gpu-nvidia-utils
               package:
-                  package: nvidia-utils
-                  installed: true
+                package: nvidia-utils
+                installed: true
             - check: nvidia-smi is installed by the driver userspace
               id: gpu-nvidia-smi
               file:
-                  file: /usr/bin/nvidia-smi
-                  exists: true
+                file: /usr/bin/nvidia-smi
+                exists: true
             - check: the NVML library the toolkit and the device plugin read is present
               id: gpu-nvml-library
               file:
-                  file: /usr/lib/libnvidia-ml.so.1
-                  exists: true
+                file: /usr/lib/libnvidia-ml.so.1
+                exists: true
             # ------------------------------------------------------------------
             # The refresh unit: present, enabled by the package, and unblocked.
             # ------------------------------------------------------------------
             - check: the toolkit ships its CDI refresh path unit
               id: gpu-refresh-path-unit
               file:
-                  file: /usr/lib/systemd/system/nvidia-cdi-refresh.path
-                  exists: true
+                file: /usr/lib/systemd/system/nvidia-cdi-refresh.path
+                exists: true
             - check: the toolkit ships its CDI refresh service unit
               id: gpu-refresh-service-unit
               file:
-                  file: /usr/lib/systemd/system/nvidia-cdi-refresh.service
-                  exists: true
+                file: /usr/lib/systemd/system/nvidia-cdi-refresh.service
+                exists: true
             - check: the package's own vendor link enables the refresh path at boot
               id: gpu-refresh-path-enabled
               exit_status: 0
               command: >-
-                  test "$(readlink /usr/lib/systemd/system/multi-user.target.wants/nvidia-cdi-refresh.path)" = ../nvidia-cdi-refresh.path
+                test "$(readlink /usr/lib/systemd/system/multi-user.target.wants/nvidia-cdi-refresh.path)" = ../nvidia-cdi-refresh.path
             - check: the package's own vendor link enables the refresh service at boot
               id: gpu-refresh-service-enabled
               exit_status: 0
               command: >-
-                  test "$(readlink /usr/lib/systemd/system/multi-user.target.wants/nvidia-cdi-refresh.service)" = ../nvidia-cdi-refresh.service
+                test "$(readlink /usr/lib/systemd/system/multi-user.target.wants/nvidia-cdi-refresh.service)" = ../nvidia-cdi-refresh.service
             - check: the lease drop-in clears the vendor ExecCondition that a container cannot satisfy
               id: gpu-refresh-dropin
               exit_status: 0
               command: >-
-                  grep -qx 'ExecCondition=' /etc/systemd/system/nvidia-cdi-refresh.service.d/20-crabbox-lease.conf
+                grep -qx 'ExecCondition=' /etc/systemd/system/nvidia-cdi-refresh.service.d/20-crabbox-lease.conf
             - check: the refresh service regenerates the spec at the path the device plugin reads
               id: gpu-refresh-output-path
               exit_status: 0
               command: >-
-                  grep -qx 'Environment=NVIDIA_CTK_CDI_OUTPUT_FILE_PATH=/var/run/cdi/nvidia.yaml' /usr/lib/systemd/system/nvidia-cdi-refresh.service
+                grep -qx 'Environment=NVIDIA_CTK_CDI_OUTPUT_FILE_PATH=/var/run/cdi/nvidia.yaml' /usr/lib/systemd/system/nvidia-cdi-refresh.service
             # ------------------------------------------------------------------
             # The device plugin manifest, probed value by value.
             # ------------------------------------------------------------------
             - check: the device plugin DaemonSet is in the directory k3s auto-applies
               id: gpu-device-plugin-manifest
               file:
-                  file: /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
-                  exists: true
+                file: /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                exists: true
             - check: the manifest pins the NVIDIA device plugin v0.20.1
               id: gpu-device-plugin-image
               exit_status: 0
               command: >-
-                  grep -qE '^[[:space:]]*image: nvcr.io/nvidia/k8s-device-plugin:v0.20.1$' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                grep -qE '^[[:space:]]*image: nvcr.io/nvidia/k8s-device-plugin:v0.20.1$' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
             - check: the plugin is told to allocate through the CRI's CDI field
               id: gpu-device-plugin-cdi-cri
               exit_status: 0
               command: >-
-                  awk '/^[[:space:]]*- name: DEVICE_LIST_STRATEGY$/{getline; if ($0 ~ /^[[:space:]]*value: cdi-cri$/) found=1} END{exit !found}' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                awk '/^[[:space:]]*- name: DEVICE_LIST_STRATEGY$/{getline; if ($0 ~ /^[[:space:]]*value: cdi-cri$/) found=1} END{exit !found}' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
             - check: the plugin is told the driver root is the lease root
               id: gpu-device-plugin-driver-root
               exit_status: 0
               command: >-
-                  awk '/^[[:space:]]*- name: NVIDIA_DRIVER_ROOT$/{getline; if ($0 ~ /^[[:space:]]*value: "\/"$/) found=1} END{exit !found}' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                awk '/^[[:space:]]*- name: NVIDIA_DRIVER_ROOT$/{getline; if ($0 ~ /^[[:space:]]*value: "\/"$/) found=1} END{exit !found}' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
             - check: the plugin is told the CDI hook path the image installs
               id: gpu-device-plugin-hook-path
               exit_status: 0
               command: >-
-                  awk '/^[[:space:]]*- name: NVIDIA_CDI_HOOK_PATH$/{getline; if ($0 ~ /^[[:space:]]*value: \/usr\/bin\/nvidia-cdi-hook$/) found=1} END{exit !found}' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                awk '/^[[:space:]]*- name: NVIDIA_CDI_HOOK_PATH$/{getline; if ($0 ~ /^[[:space:]]*value: \/usr\/bin\/nvidia-cdi-hook$/) found=1} END{exit !found}' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
             - check: the plugin mounts the refreshed CDI spec directory
               id: gpu-device-plugin-cdi-mount
               exit_status: 0
               command: >-
-                  grep -qE '^[[:space:]]*path: /var/run/cdi$' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                grep -qE '^[[:space:]]*path: /var/run/cdi$' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
             - check: the plugin mounts the kubelet device-plugin socket directory
               id: gpu-device-plugin-socket-mount
               exit_status: 0
               command: >-
-                  grep -qE '^[[:space:]]*path: /var/lib/kubelet/device-plugins$' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+                grep -qE '^[[:space:]]*path: /var/lib/kubelet/device-plugins$' /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
             # ------------------------------------------------------------------
             # The inherited k3s and lease contract, probed at THIS image's boundary.
             # ------------------------------------------------------------------
@@ -308,7 +309,7 @@ nvidia-gpu-lease:
               id: gpu-k3s-endpoint
               exit_status: 0
               command: >-
-                  grep -qx 'container-runtime-endpoint: unix:///run/containerd/containerd.sock' /etc/rancher/k3s/config.yaml
+                grep -qx 'container-runtime-endpoint: unix:///run/containerd/containerd.sock' /etc/rancher/k3s/config.yaml
             - check: the inherited k3s unit is enabled at boot
               id: gpu-k3s-unit-enabled
               exit_status: 0
@@ -321,11 +322,9 @@ nvidia-gpu-lease:
               id: gpu-lease-binaries
               exit_status: 0
               command: >-
-                  test -x /usr/sbin/sshd &&
-                  test -x /usr/local/libexec/crabbox/bootstrap.sh &&
-                  test -x /usr/local/libexec/crabbox/ready
+                test -x /usr/sbin/sshd && test -x /usr/local/libexec/crabbox/bootstrap.sh && test -x /usr/local/libexec/crabbox/ready
             - check: the inherited lease login user is crabbox at uid 1000
               id: gpu-lease-user
               exit_status: 0
               command: >-
-                  test "$(getent passwd 1000 | cut -d: -f1)" = crabbox
+                test "$(getent passwd 1000 | cut -d: -f1)" = crabbox

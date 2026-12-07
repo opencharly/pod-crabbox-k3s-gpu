@@ -5,18 +5,12 @@
 # lease image at a PINNED tag, so the image tag and the git tag name the same
 # build: ghcr.io/opencharly/pod-crabbox-k3s-gpu:<tag> is the tree tagged <tag>.
 repo: github.com/opencharly/pod-crabbox-k3s-gpu
-defaults:
-    platform:
-        - linux/amd64
-    tag: auto
-    registry: ghcr.io/opencharly
-    build:
-        - pac
+default:
+    image_registry: ghcr.io/opencharly
 import: []
 discover:
     - path: candy
       recursive: true
-
 # The GPU variant of the k3s image. The lease contract (sshd on 2222, the
 # `crabbox` login user with passwordless sudo, the read-only `/crabbox` inputs,
 # the shared bootstrap, the readiness hook), systemd-as-PID-1, the inner
@@ -45,6 +39,10 @@ pod-crabbox-k3s-gpu:
             is a deploy-context claim: `charly check box` proves the artifacts in the
             image, not a running node.
         base: ghcr.io/opencharly/pod-crabbox-k3s:2026.309.0459
+        platform:
+            - linux/amd64
+        build:
+            - pac
         # An OCI base does not inherit the parent's distro/build values, so the
         # CachyOS chain is declared here; the base image is itself CachyOS.
         distro:
